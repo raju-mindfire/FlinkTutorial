@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PropertyStream Dashboard</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<header>
+  <h1>PropertyStream</h1>
+  <span class="sub">Property page views · Kafka → Flink → Redis / MongoDB</span>
+  <span class="live"><span class="dot" id="liveDot"></span><span id="liveText">connecting…</span></span>
+</header>
+
+<main>
+  <section class="tiles" id="tiles"></section>
+
+  <div class="grid2">
+    <!-- 1. Properties, last hour -->
+    <section class="card">
+      <div class="head">
+        <h2>Property views</h2>
+        <select id="windowSel" aria-label="Time window">
+          <option value="15">Last 15 min</option>
+          <option value="60" selected>Last 1 hour</option>
+          <option value="360">Last 6 hours</option>
+          <option value="1440">Last 24 hours</option>
+        </select>
+        <span class="spacer"></span>
+        <span class="legend"><span><i style="background:var(--series-list)"></i>List</span><span><i style="background:var(--series-room)"></i>Room</span></span>
+        <span class="badge" id="propSource"></span>
+      </div>
+      <div class="body">
+        <table>
+          <thead><tr><th>#</th><th>Property</th><th class="num">List</th><th class="num">Room</th><th class="num">Total</th><th>Mix</th></tr></thead>
+          <tbody id="propRows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 2/3. Property detail -->
+    <section class="card detail" id="detail">
+      <div class="head"><h2 id="detailTitle">Property details</h2><span class="spacer"></span><span class="badge" id="detailSource"></span></div>
+      <div id="detailBody"><div class="detail-empty">Select a property to see its List and Room activity.</div></div>
+    </section>
+  </div>
+
+  <!-- 4. Users -->
+  <section class="card">
+    <div class="head">
+      <h2>Users</h2>
+      <span class="hint">Distinct properties each user opened on the selected day (UTC). Select a row for the properties; select a property for its events.</span>
+      <span class="spacer"></span>
+      <input type="date" id="userDate" aria-label="Day">
+      <span class="badge" id="userSource"></span>
+    </div>
+    <div class="body">
+      <table>
+        <thead><tr><th>User</th><th>Name</th><th class="num">Distinct properties</th><th class="num">Visits</th><th>First seen</th><th>Last seen</th><th>Properties</th></tr></thead>
+        <tbody id="userRows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="grid2">
+    <section class="card">
+      <div class="head"><h2>Rejected by validation</h2><span class="hint">MongoDB invalid_events · select one for its JSON</span></div>
+      <div class="body" style="max-height:340px">
+        <table><thead><tr><th>Time</th><th>Reason</th><th>Payload</th></tr></thead><tbody id="invalidRows"></tbody></table>
+      </div>
+    </section>
+    <section class="card">
+      <div class="head"><h2>Reconciler runs</h2><span class="hint">Every 10 min: recompute from raw logs, correct Flink's numbers</span></div>
+      <div class="body" style="max-height:340px">
+        <table><thead><tr><th>Finished</th><th class="num">Raw logs</th><th class="num">Minutes</th><th class="num">New</th><th class="num">Corrected</th><th class="num">Removed</th><th class="num">Δ views</th></tr></thead><tbody id="runRows"></tbody></table>
+      </div>
+    </section>
+  </div>
+</main>
+
+<!-- 5. JSON drill-down -->
+<div class="modal-back" id="modalBack">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="head"><h2 id="modalTitle">Events</h2><span class="badge" id="modalSource"></span><span style="flex:1"></span><button id="modalClose">Close</button></div>
+    <div class="content">
+      <div class="list"><table><thead><tr><th>Event time</th><th>Page</th><th>User</th><th class="num">Price</th></tr></thead><tbody id="modalRows"></tbody></table></div>
+      <div class="json" id="modalJson"><p class="muted">Select an event to see its exact JSON.</p></div>
+    </div>
+  </div>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

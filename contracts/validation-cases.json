@@ -1,0 +1,88 @@
+{
+  "_comment": "Shared test vectors. The future-time check uses the Kafka record timestamp as reference (deterministic on replay). The Flink job (Java) and the reconciler (Python) both validate events and MUST agree, otherwise the 10-minute reconciliation would 'correct' metrics into a different shape. Both test suites run every case below.",
+  "kafkaTimestampMs": 1796896798500,
+  "cases": [
+    {
+      "name": "valid event as documented",
+      "raw": "{\"PropertyId\":12546,\"Price\":450.00,\"User\":{\"Id\":455,\"Name\":\"Test User\"},\"UTCTime\":\"2026-12-10T09:58:12.345Z\",\"Page\":\"List\"}",
+      "expect": {"valid": true, "propertyId": 12546, "price": 450.0, "userId": 455, "userName": "Test User", "page": "List", "eventTime": "2026-12-10T09:58:12.345Z", "timeSource": "PAYLOAD"}
+    },
+    {
+      "name": "empty UTCTime falls back to the Kafka record timestamp",
+      "raw": "{\"PropertyId\":12546,\"Price\":450.00,\"User\":{\"Id\":455,\"Name\":\"Test User\"},\"UTCTime\":\"\",\"Page\":\"Room\"}",
+      "expect": {"valid": true, "propertyId": 12546, "price": 450.0, "userId": 455, "userName": "Test User", "page": "Room", "eventTime": "2026-12-10T09:59:58.500Z", "timeSource": "KAFKA"}
+    },
+    {
+      "name": "missing UTCTime falls back to the Kafka record timestamp",
+      "raw": "{\"PropertyId\":7,\"Price\":10,\"User\":{\"Id\":1,\"Name\":\"A\"},\"Page\":\"List\"}",
+      "expect": {"valid": true, "propertyId": 7, "price": 10.0, "userId": 1, "userName": "A", "page": "List", "eventTime": "2026-12-10T09:59:58.500Z", "timeSource": "KAFKA"}
+    },
+    {
+      "name": "page case, price string rounding, name whitespace are standardized",
+      "raw": "{\"PropertyId\":12546,\"Price\":\"199.999\",\"User\":{\"Id\":455,\"Name\":\"  test   user \"},\"UTCTime\":\"2026-12-10T09:58:00Z\",\"Page\":\" room \"}",
+      "expect": {"valid": true, "propertyId": 12546, "price": 200.0, "userId": 455, "userName": "test user", "page": "Room", "eventTime": "2026-12-10T09:58:00.000Z", "timeSource": "PAYLOAD"}
+    },
+    {
+      "name": "ids given as strings are accepted",
+      "raw": "{\"PropertyId\":\"12546\",\"Price\":450.5,\"User\":{\"Id\":\"455\",\"Name\":\"Test User\"},\"UTCTime\":\"2026-12-10T09:58:00Z\",\"Page\":\"LIST\"}",
+      "expect": {"valid": true, "propertyId": 12546, "price": 450.5, "userId": 455, "userName": "Test User", "page": "List", "eventTime": "2026-12-10T09:58:00.000Z", "timeSource": "PAYLOAD"}
+    },
+    {
+      "name": "whole-number float id is accepted",
+      "raw": "{\"PropertyId\":12546.0,\"Price\":1,\"User\":{\"Id\":455,\"Name\":\"X\"},\"UTCTime\":\"2026-12-10T09:58:00Z\",\"Page\":\"List\"}",
+      "expect": {"valid": true, "propertyId": 12546, "price": 1.0, "userId": 455, "userName": "X", "page": "List", "eventTime": "2026-12-10T09:58:00.000Z", "timeSource": "PAYLOAD"}
+    },
+    {
+      "name": "lower-case field names are accepted",
+      "raw": "{\"propertyid\":3,\"price\":99.99,\"user\":{\"id\":2,\"name\":\"Lower\"},\"utctime\":\"2026-12-10T09:58:00Z\",\"page\":\"list\"}",
+      "expect": {"valid": true, "propertyId": 3, "price": 99.99, "userId": 2, "userName": "Lower", "page": "List", "eventTime": "2026-12-10T09:58:00.000Z", "timeSource": "PAYLOAD"}
+    },
+    {
+      "name": "missing user name becomes Unknown",
+      "raw": "{\"PropertyId\":3,\"Price\":5,\"User\":{\"Id\":2},\"UTCTime\":\"2026-12-10T09:58:00Z\",\"Page\":\"List\"}",
+      "expect": {"valid": true, "propertyId": 3, "price": 5.0, "userId": 2, "userName": "Unknown", "page": "List", "eventTime": "2026-12-10T09:58:00.000Z", "timeSource": "PAYLOAD"}
+    },
+    {
+      "name": "time without zone is treated as UTC",
+      "raw": "{\"PropertyId\":3,\"Price\":5,\"User\":{\"Id\":2,\"Name\":\"B\"},\"UTCTime\":\"2026-12-10 09:30:00\",\"Page\":\"List\"}",
+      "expect": {"valid": true, "propertyId": 3, "price": 5.0, "userId": 2, "userName": "B", "page": "List", "eventTime": "2026-12-10T09:30:00.000Z", "timeSource": "PAYLOAD"}
+    },
+    {
+      "name": "time with offset is converted to UTC",
+      "raw": "{\"PropertyId\":3,\"Price\":5,\"User\":{\"Id\":2,\"Name\":\"B\"},\"UTCTime\":\"2026-12-10T15:00:00+05:30\",\"Page\":\"List\"}",
+      "expect": {"valid": true, "propertyId": 3, "price": 5.0, "userId": 2, "userName": "B", "page": "List", "eventTime": "2026-12-10T09:30:00.000Z", "timeSource": "PAYLOAD"}
+    },
+    {
+      "name": "time as epoch milliseconds",
+      "raw": "{\"PropertyId\":3,\"Price\":5,\"User\":{\"Id\":2,\"Name\":\"B\"},\"UTCTime\":1796895900123,\"Page\":\"List\"}",
+      "expect": {"valid": true, "propertyId": 3, "price": 5.0, "userId": 2, "userName": "B", "page": "List", "eventTime": "2026-12-10T09:45:00.123Z", "timeSource": "PAYLOAD"}
+    },
+    {
+      "name": "time as epoch seconds",
+      "raw": "{\"PropertyId\":3,\"Price\":5,\"User\":{\"Id\":2,\"Name\":\"B\"},\"UTCTime\":1796895900,\"Page\":\"List\"}",
+      "expect": {"valid": true, "propertyId": 3, "price": 5.0, "userId": 2, "userName": "B", "page": "List", "eventTime": "2026-12-10T09:45:00.000Z", "timeSource": "PAYLOAD"}
+    },
+    {"name": "not JSON", "raw": "{oops", "expect": {"valid": false, "reason": "INVALID_JSON"}},
+    {"name": "JSON array", "raw": "[1,2]", "expect": {"valid": false, "reason": "NOT_AN_OBJECT"}},
+    {"name": "JSON null", "raw": "null", "expect": {"valid": false, "reason": "NOT_AN_OBJECT"}},
+    {"name": "missing PropertyId", "raw": "{\"Price\":5,\"User\":{\"Id\":2,\"Name\":\"B\"},\"Page\":\"List\"}", "expect": {"valid": false, "reason": "MISSING_PROPERTY_ID"}},
+    {"name": "PropertyId not numeric", "raw": "{\"PropertyId\":\"abc\",\"Price\":5,\"User\":{\"Id\":2,\"Name\":\"B\"},\"Page\":\"List\"}", "expect": {"valid": false, "reason": "INVALID_PROPERTY_ID"}},
+    {"name": "PropertyId fractional", "raw": "{\"PropertyId\":12.5,\"Price\":5,\"User\":{\"Id\":2,\"Name\":\"B\"},\"Page\":\"List\"}", "expect": {"valid": false, "reason": "INVALID_PROPERTY_ID"}},
+    {"name": "PropertyId zero", "raw": "{\"PropertyId\":0,\"Price\":5,\"User\":{\"Id\":2,\"Name\":\"B\"},\"Page\":\"List\"}", "expect": {"valid": false, "reason": "INVALID_PROPERTY_ID"}},
+    {"name": "PropertyId boolean", "raw": "{\"PropertyId\":true,\"Price\":5,\"User\":{\"Id\":2,\"Name\":\"B\"},\"Page\":\"List\"}", "expect": {"valid": false, "reason": "INVALID_PROPERTY_ID"}},
+    {"name": "missing Price", "raw": "{\"PropertyId\":3,\"User\":{\"Id\":2,\"Name\":\"B\"},\"Page\":\"List\"}", "expect": {"valid": false, "reason": "MISSING_PRICE"}},
+    {"name": "null Price", "raw": "{\"PropertyId\":3,\"Price\":null,\"User\":{\"Id\":2,\"Name\":\"B\"},\"Page\":\"List\"}", "expect": {"valid": false, "reason": "MISSING_PRICE"}},
+    {"name": "negative Price", "raw": "{\"PropertyId\":3,\"Price\":-5,\"User\":{\"Id\":2,\"Name\":\"B\"},\"Page\":\"List\"}", "expect": {"valid": false, "reason": "INVALID_PRICE"}},
+    {"name": "Price text", "raw": "{\"PropertyId\":3,\"Price\":\"abc\",\"User\":{\"Id\":2,\"Name\":\"B\"},\"Page\":\"List\"}", "expect": {"valid": false, "reason": "INVALID_PRICE"}},
+    {"name": "Price too large", "raw": "{\"PropertyId\":3,\"Price\":20000000,\"User\":{\"Id\":2,\"Name\":\"B\"},\"Page\":\"List\"}", "expect": {"valid": false, "reason": "INVALID_PRICE"}},
+    {"name": "missing User", "raw": "{\"PropertyId\":3,\"Price\":5,\"Page\":\"List\"}", "expect": {"valid": false, "reason": "MISSING_USER"}},
+    {"name": "User not an object", "raw": "{\"PropertyId\":3,\"Price\":5,\"User\":\"bob\",\"Page\":\"List\"}", "expect": {"valid": false, "reason": "MISSING_USER"}},
+    {"name": "missing User.Id", "raw": "{\"PropertyId\":3,\"Price\":5,\"User\":{\"Name\":\"B\"},\"Page\":\"List\"}", "expect": {"valid": false, "reason": "MISSING_USER_ID"}},
+    {"name": "bad User.Id", "raw": "{\"PropertyId\":3,\"Price\":5,\"User\":{\"Id\":-4,\"Name\":\"B\"},\"Page\":\"List\"}", "expect": {"valid": false, "reason": "INVALID_USER_ID"}},
+    {"name": "missing Page", "raw": "{\"PropertyId\":3,\"Price\":5,\"User\":{\"Id\":2,\"Name\":\"B\"}}", "expect": {"valid": false, "reason": "MISSING_PAGE"}},
+    {"name": "unknown Page", "raw": "{\"PropertyId\":3,\"Price\":5,\"User\":{\"Id\":2,\"Name\":\"B\"},\"Page\":\"Checkout\"}", "expect": {"valid": false, "reason": "UNKNOWN_PAGE"}},
+    {"name": "unparseable time", "raw": "{\"PropertyId\":3,\"Price\":5,\"User\":{\"Id\":2,\"Name\":\"B\"},\"UTCTime\":\"yesterday\",\"Page\":\"List\"}", "expect": {"valid": false, "reason": "INVALID_UTC_TIME"}},
+    {"name": "date without time", "raw": "{\"PropertyId\":3,\"Price\":5,\"User\":{\"Id\":2,\"Name\":\"B\"},\"UTCTime\":\"2026-12-10\",\"Page\":\"List\"}", "expect": {"valid": false, "reason": "INVALID_UTC_TIME"}},
+    {"name": "time too far in the future", "raw": "{\"PropertyId\":3,\"Price\":5,\"User\":{\"Id\":2,\"Name\":\"B\"},\"UTCTime\":\"2026-12-10T11:00:00Z\",\"Page\":\"List\"}", "expect": {"valid": false, "reason": "FUTURE_UTC_TIME"}}
+  ]
+}

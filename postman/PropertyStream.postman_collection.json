@@ -1,0 +1,83 @@
+{
+  "info": {
+    "name": "PropertyStream",
+    "description": "Publish custom page-view events to Kafka through the PropertyStream API, and read the dashboard data back. Import into Postman: File > Import > this file.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8000" },
+    { "key": "propertyId", "value": "12546" },
+    { "key": "userId", "value": "455" }
+  ],
+  "item": [
+    {
+      "name": "Publish",
+      "item": [
+        {
+          "name": "Publish one event (documented shape)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/publish",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"PropertyId\": 12546,\n  \"Price\": 450.00,\n  \"User\": {\n    \"Id\": 455,\n    \"Name\": \"Test User\"\n  },\n  \"UTCTime\": \"{{$isoTimestamp}}\",\n  \"Page\": \"List\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          }
+        },
+        {
+          "name": "Publish one event (empty UTCTime -> Kafka time)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/publish",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"PropertyId\": 12546,\n  \"Price\": 520.75,\n  \"User\": {\n    \"Id\": 455,\n    \"Name\": \"Test User\"\n  },\n  \"UTCTime\": \"\",\n  \"Page\": \"Room\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          }
+        },
+        {
+          "name": "Publish a batch (JSON array)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/publish",
+            "body": {
+              "mode": "raw",
+              "raw": "[\n  { \"PropertyId\": 12546, \"Price\": 450.00, \"User\": { \"Id\": 455, \"Name\": \"Test User\" }, \"UTCTime\": \"{{$isoTimestamp}}\", \"Page\": \"List\" },\n  { \"PropertyId\": 12546, \"Price\": 610.00, \"User\": { \"Id\": 455, \"Name\": \"Test User\" }, \"UTCTime\": \"{{$isoTimestamp}}\", \"Page\": \"Room\" },\n  { \"PropertyId\": 12546, \"Price\": 470.50, \"User\": { \"Id\": 456, \"Name\": \"Another User\" }, \"UTCTime\": \"{{$isoTimestamp}}\", \"Page\": \"List\" }\n]",
+              "options": { "raw": { "language": "json" } }
+            }
+          }
+        },
+        {
+          "name": "Publish an invalid event (rejected: UNKNOWN_PAGE)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/publish",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"PropertyId\": 12546,\n  \"Price\": 450.00,\n  \"User\": { \"Id\": 455, \"Name\": \"Test User\" },\n  \"UTCTime\": \"{{$isoTimestamp}}\",\n  \"Page\": \"Checkout\"\n}",
+              "options": { "raw": { "language": "json" } }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read back",
+      "item": [
+        { "name": "Properties, last hour", "request": { "method": "GET", "url": "{{baseUrl}}/api/properties?minutes=60" } },
+        { "name": "One property: List vs Room", "request": { "method": "GET", "url": "{{baseUrl}}/api/properties/{{propertyId}}?minutes=60" } },
+        { "name": "Property page: users + avg price by minute", "request": { "method": "GET", "url": "{{baseUrl}}/api/properties/{{propertyId}}/pages/List?interval=minute" } },
+        { "name": "Users today", "request": { "method": "GET", "url": "{{baseUrl}}/api/users" } },
+        { "name": "Events for a property/user", "request": { "method": "GET", "url": "{{baseUrl}}/api/events?propertyId={{propertyId}}&userId={{userId}}&limit=20" } },
+        { "name": "Rejected events", "request": { "method": "GET", "url": "{{baseUrl}}/api/invalid?limit=20" } },
+        { "name": "Pipeline counters", "request": { "method": "GET", "url": "{{baseUrl}}/api/stats" } }
+      ]
+    }
+  ]
+}
